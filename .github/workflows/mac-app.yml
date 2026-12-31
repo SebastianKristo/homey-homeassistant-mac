@@ -1,84 +1,32 @@
-name: Build MacBridge (Mac + Windows)
-
+name: Publish MacBridge Windows v1.4.0
 on:
   push:
-    branches: ["**"]
-    tags: ["v*"]
-  pull_request:
-  workflow_dispatch:
-    inputs:
-      release_tag:
-        description: "Make a release with this tag (e.g. v1.3.0). Needs .github/release-notes/<tag>.md. Leave empty to only build."
-        required: false
-        default: ""
-
+    branches: [release/windows-v1.4.0]
 permissions:
-  contents: read
-
+  actions: read
+  contents: write
 jobs:
-  build:
-    name: Mac (DMG)
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install create-dmg
-        run: brew install create-dmg
-      - name: Build DMG
-        run: mac-app/scripts/make-dmg.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MacBridge-dmg
-          path: mac-app/build/MacBridge.dmg
-
-  build-windows:
-    name: Windows (exe)
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "8.0.x"
-      - name: Test Windows discovery
-        run: node --test tests/windows-discovery.test.js
-      - name: Build exe
-        shell: pwsh
-        run: |
-          dotnet publish windows-app/MacBridge.Windows.csproj -c Release -r win-x64 --self-contained true `
-            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:EnableCompressionInSingleFile=true -p:DebugType=none -o windows-app/publish
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Move-Item windows-app/publish/MacBridge.exe windows-app/publish/MacBridge-Windows.exe
-      - name: Build Windows installer
-        shell: pwsh
-        run: |
-          choco install nsis -y --no-progress
-          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" windows-app/setup.nsi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MacBridge-Windows-exe
-          path: windows-app/publish/*.exe
-
-  release:
-    name: Attach to release
-    if: startsWith(github.ref, 'refs/tags/v') || startsWith(inputs.release_tag, 'v')
-    needs: [build, build-windows]
+  publish:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/v1.4.0
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = 61f69d0ecb8b7a4dab0ccbc362dd93cb67edeaf7
       - uses: actions/download-artifact@v4
         with:
+          name: MacBridge-Windows-exe
+          run-id: 52953420241
+          github-token: ${{ github.token }}
           path: dist
-          merge-multiple: true
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist/MacBridge.dmg
-            dist/MacBridge-Windows.exe
-            dist/MacBridge-Setup.exe
-          # From a tag push the tag already exists; from a manual run it is created on this commit.
-          tag_name: ${{ inputs.release_tag || github.ref_name }}
-          target_commitish: ${{ github.sha }}
-          name: MacBridge ${{ inputs.release_tag || github.ref_name }}
-          body_path: .github/release-notes/${{ inputs.release_tag || github.ref_name }}.md
+      - name: Publish verified tag build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -s dist/MacBridge-Setup.exe
+          test -s dist/MacBridge-Windows.exe
+          sha256sum dist/*.exe
+          if ! gh release view v1.4.0; then
+            gh release create v1.4.0 --verify-tag --title 'MacBridge v1.4.0' --notes-file .github/release-notes/v1.4.0.md dist/MacBridge-Setup.exe dist/MacBridge-Windows.exe
+          fi
