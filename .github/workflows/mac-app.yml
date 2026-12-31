@@ -38,17 +38,25 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
+      - name: Test Windows discovery
+        run: node --test tests/windows-discovery.test.js
       - name: Build exe
         shell: pwsh
         run: |
           dotnet publish windows-app/MacBridge.Windows.csproj -c Release -r win-x64 --self-contained true `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:EnableCompressionInSingleFile=true -p:DebugType=none -o windows-app/publish
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Move-Item windows-app/publish/MacBridge.exe windows-app/publish/MacBridge-Windows.exe
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" windows-app/setup.nsi
       - uses: actions/upload-artifact@v4
         with:
           name: MacBridge-Windows-exe
-          path: windows-app/publish/MacBridge-Windows.exe
+          path: windows-app/publish/*.exe
 
   release:
     name: Attach to release
@@ -68,6 +76,7 @@ jobs:
           files: |
             dist/MacBridge.dmg
             dist/MacBridge-Windows.exe
+            dist/MacBridge-Setup.exe
           # From a tag push the tag already exists; from a manual run it is created on this commit.
           tag_name: ${{ inputs.release_tag || github.ref_name }}
           target_commitish: ${{ github.sha }}

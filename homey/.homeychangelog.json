@@ -1,4 +1,8 @@
 {
+  "1.4.0": {
+    "en": "Reconnect to a paired Windows PC when its local address changes.",
+    "no": "Finner Windows-PC-en igjen når den får ny lokal adresse."
+  },
   "1.1.2": {
     "en": "first release"
   },

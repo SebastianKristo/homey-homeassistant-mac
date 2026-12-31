@@ -3,7 +3,7 @@ namespace MacBridge;
 static class Program
 {
     [STAThread]
-    static int Main()
+    static int Main(string[] args)
     {
         // Only one MacBridge may run (it owns the port). A newer copy asks the running one to quit
         // first, like the Mac app does, so updating is just "start the new exe".
@@ -22,7 +22,7 @@ static class Program
         try
         {
             ApplicationConfiguration.Initialize();
-            using var app = new TrayApp();
+            using var app = new TrayApp(args.Contains("--background"));
             var sync = SynchronizationContext.Current!;
             ThreadPool.RegisterWaitForSingleObject(quitSignal, (_, _) => sync.Post(_ => app.ExitThread(), null),
                 null, Timeout.Infinite, true);

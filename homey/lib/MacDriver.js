@@ -20,7 +20,7 @@ class MacDriver extends Homey.Driver {
     return Object.values(results)
       .filter(r => ((r.txt && r.txt.platform) || 'mac') === this.platform)
       .map(r => ({
-        id: r.txt.id || r.id,
+        id: r.txt?.id || r.id,
         name: r.name || r.host,
         host: r.address,
         port: r.port || 8765,

@@ -278,7 +278,7 @@ sealed class Sensors : IDisposable
         }
     }
 
-    private static (string Name, string Ip)? PrimaryNetwork()
+    internal static (string Name, string Ip)? PrimaryNetwork()
     {
         try
         {
@@ -289,7 +289,7 @@ sealed class Sensors : IDisposable
                 .SelectMany(n => n.Properties.UnicastAddresses
                     .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork)
                     .Select(a => (Name: SystemControl.Clean(n.Adapter.Name, 60), Ip: a.Address.ToString())))
-                .Cast<(string Name, string Ip)?>()
+                .Select(pair => ((string Name, string Ip)?)pair)
                 .FirstOrDefault();
         }
         catch (NetworkInformationException)

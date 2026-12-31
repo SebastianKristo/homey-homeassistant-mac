@@ -140,7 +140,7 @@ sealed class Config
         set
         {
             using var key = Registry.CurrentUser.CreateSubKey(RunKeyPath);
-            if (value && Environment.ProcessPath is { } path) key.SetValue(RunValueName, $"\"{path}\"");
+            if (value && Environment.ProcessPath is { } path) key.SetValue(RunValueName, $"\"{path}\" --background");
             else key.DeleteValue(RunValueName, false);
         }
     }

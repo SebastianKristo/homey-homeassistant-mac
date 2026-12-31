@@ -16,7 +16,18 @@ sealed class TrayApp : ApplicationContext
     private System.Windows.Forms.Timer? clipboardClearTimer;
     private readonly DisplayWatcher displayWatcher;
 
-    public TrayApp()
+    private SetupForm? setup;
+
+    private void ShowSetup()
+    {
+        if (setup == null || setup.IsDisposed)
+            setup = new SetupForm(trayIcon.Icon!, CopyToken, ChangePort, () => server != null, () => bridge.LastContact);
+        setup.Show();
+        setup.WindowState = FormWindowState.Normal;
+        setup.Activate();
+    }
+
+    public TrayApp(bool background)
     {
         ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         trayIcon = new NotifyIcon
@@ -35,6 +46,8 @@ sealed class TrayApp : ApplicationContext
         config.RefreshStartWithWindows();
         StartServer();
         bridge.StartPushing();
+        trayIcon.DoubleClick += (_, _) => ShowSetup();
+        if (!background) ShowSetup();
     }
 
     private static Icon LoadIcon()
@@ -77,23 +90,24 @@ sealed class TrayApp : ApplicationContext
     private void Populate()
     {
         menu.Items.Clear();
+        menu.Items.Add(Item("Åpne MacBridge", ShowSetup));
         menu.Items.Add(Label($"MacBridge {SystemControl.AppVersion} for Windows – port {config.Port}"));
         menu.Items.Add(Label($"Device ID: {SystemControl.DeviceId()}"));
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(Item("Copy token", CopyToken));
-        menu.Items.Add(Item("Regenerate token", RegenerateToken));
-        menu.Items.Add(Item("Change port…", ChangePort));
+        menu.Items.Add(Item("Kopier token", () => CopyToken()));
+        menu.Items.Add(Item("Lag nytt token", RegenerateToken));
+        menu.Items.Add(Item("Endre port…", ChangePort));
         menu.Items.Add(Item("Push URLs (webhooks)…", EditPushUrls));
-        menu.Items.Add(Toggle("Allow restart/shutdown", config.AllowPowerCommands, () => config.AllowPowerCommands = !config.AllowPowerCommands));
-        menu.Items.Add(Toggle("Allow speech and notifications", config.AllowSpeechAndNotifications,
+        menu.Items.Add(Toggle("Tillat omstart og avslutning", config.AllowPowerCommands, () => config.AllowPowerCommands = !config.AllowPowerCommands));
+        menu.Items.Add(Toggle("Tillat tale og varsler", config.AllowSpeechAndNotifications,
             () => config.AllowSpeechAndNotifications = !config.AllowSpeechAndNotifications));
-        menu.Items.Add(Toggle("Report Bluetooth devices", config.ReportBluetoothDevices,
+        menu.Items.Add(Toggle("Rapporter Bluetooth-enheter", config.ReportBluetoothDevices,
             () => config.ReportBluetoothDevices = !config.ReportBluetoothDevices));
-        menu.Items.Add(Item("Watched programs…", EditWatchedProcesses));
-        menu.Items.Add(Item("Watched services…", EditWatchedServices));
-        menu.Items.Add(Toggle("Start with Windows", config.StartWithWindows, () => config.StartWithWindows = !config.StartWithWindows));
+        menu.Items.Add(Item("Overvåkede programmer…", EditWatchedProcesses));
+        menu.Items.Add(Item("Overvåkede tjenester…", EditWatchedServices));
+        menu.Items.Add(Toggle("Start ved innlogging", config.StartWithWindows, () => config.StartWithWindows = !config.StartWithWindows));
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(Item("Quit", Quit));
+        menu.Items.Add(Item("Avslutt", Quit));
         if (bridge.LastAuthFailure is { } failure)
         {
             var hint = failure.Reason switch
@@ -128,7 +142,7 @@ sealed class TrayApp : ApplicationContext
     /// Copies the token, kept out of clipboard history and cloud clipboard sync, and clears it
     /// again after a minute.
     /// </summary>
-    private void CopyToken()
+    private bool CopyToken()
     {
         var data = new DataObject();
         data.SetData(DataFormats.UnicodeText, config.Token);
@@ -142,7 +156,7 @@ sealed class TrayApp : ApplicationContext
         catch (System.Runtime.InteropServices.ExternalException)
         {
             Alert("Could not copy the token: the clipboard is in use by another program. Try again.");
-            return;
+            return false;
         }
         var sequence = Native.GetClipboardSequenceNumber();
         clipboardClearTimer?.Dispose();
@@ -157,12 +171,13 @@ sealed class TrayApp : ApplicationContext
             }
         };
         clipboardClearTimer.Start();
+        return true;
     }
 
     private void RegenerateToken()
     {
         config.RegenerateToken();
-        CopyToken();
+        if (!CopyToken()) return;
         Alert("New token copied to clipboard (cleared after 1 minute). Update Home Assistant and Homey.");
     }
 
@@ -218,6 +233,7 @@ sealed class TrayApp : ApplicationContext
             server?.Dispose();
             displayWatcher.Dispose();
             bridge.Dispose();
+            setup?.Dispose();
             trayIcon.Dispose();
             menu.Dispose();
             clipboardClearTimer?.Dispose();

@@ -81,12 +81,14 @@ http://<home-assistant>:8123/api/webhook/mac_bridge_<device-id>
 
 Krever Windows 10 (versjon 2004 eller nyere) eller Windows 11, 64-bit. Ingen administratorrettigheter trengs.
 
-1. Last ned `MacBridge-Windows.exe` fra [siste release](https://github.com/SebastianKristo/homey-homeassistant-mac/releases/latest) (eller fra *Actions → Build MacBridge (Mac + Windows) → Artifacts*). Legg den for eksempel i `%LOCALAPPDATA%\Programs\MacBridge\` og start den.
-2. Filen er ikke kodesignert, så SmartScreen kan si «Windows beskyttet PC-en». Velg **Mer informasjon → Kjør likevel**.
-3. Når Windows-brannmuren spør, tillat MacBridge på **private nettverk** (ikke offentlige).
-4. Et ikon dukker opp i systemstatusfeltet (ved klokken, kanskje under ^). Høyreklikk og velg **Copy token**, og velg **Start with Windows** så den starter når du logger på.
+1. Kjør `MacBridge-Setup.exe` fra Windows-bygget. Avslutt en eventuell eldre, portabel versjon først. Installasjonen er per bruker og filen er ikke kodesignert.
+2. Tillat MacBridge på private nettverk i Windows-brannmuren.
+3. Velg *Mac Bridge → Windows PC* i Homey. Velg PC-en, trykk **Kopier token** i MacBridge og lim inn i Homey innen ett minutt. Bruk IP og port fra vinduet hvis søket ikke viser maskinen.
+4. Lukk vinduet. MacBridge fortsetter i bakgrunnen. Dobbeltklikk på ikonet ved klokken for å åpne oppsettet igjen. Du kan slå av start ved innlogging i vinduet. Oppgraderinger beholder valget.
 
-Menyen har det samme som på Mac: versjon og port, Device ID, Copy token, Regenerate token, Change port, Push URLs, **Allow restart/shutdown**, **Allow speech and notifications** og **Last rejected** (siste avviste forespørsel og hvorfor). For å oppdatere starter du bare den nye exe-filen; den ber den gamle om å avslutte.
+Med Homey-appen 1.4.0 kan Homey finne PC-en igjen etter IP-bytte selv om den gikk glipp av adresseendringen. Det krever at mDNS når fram mellom enhetene. Hvis ruteren blokkerer mDNS, bruk DHCP-reservasjon eller oppdater adressen i Homey. Etter et bytte kan det ta noen sekunder før neste statusforespørsel lykkes.
+
+Avinstaller fra *Innstillinger → Apper*. Innstillinger og token beholdes for ny installasjon. Den portable filen `MacBridge-Windows.exe` er fortsatt tilgjengelig med manuell aktivering av autostart.
 
 Hvordan funksjonene virker på Windows:
 
@@ -97,7 +99,7 @@ Hvordan funksjonene virker på Windows:
 - **Statistikk**: CPU, minne, disk, batteri (bærbare), oppetid. Windows har ikke load average eller «temperaturstatus», så de mangler.
 - **`say`/`notify`**: Windows' talesyntese og et varsel fra ikonet.
 
-Bygge selv (krever .NET 8 SDK): `dotnet publish windows-app/MacBridge.Windows.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true`.
+Bygg med .NET 8 SDK og NSIS 3 som vist i [Windows-jobben](.github/workflows/mac-app.yml).
 
 ## 2. Home Assistant
 

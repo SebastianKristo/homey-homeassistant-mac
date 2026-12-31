@@ -29,6 +29,8 @@ sealed class Bridge : IDisposable
         get { lock (failureGate) return storedAuthFailure; }
     }
     private (string Reason, string Host, DateTime Date)? storedAuthFailure;
+    private long lastContact;
+    public long LastContact => Interlocked.Read(ref lastContact);
     private readonly object failureGate = new();
 
     /// <summary>The complete list of things MacBridge can be asked to do. Anything else is rejected.</summary>
@@ -100,6 +102,7 @@ sealed class Bridge : IDisposable
         try
         {
             response = Route(request);
+            if (response.Status == 200) Interlocked.Exchange(ref lastContact, DateTime.Now.Ticks);
         }
         catch (Exception e)
         {
